@@ -37,3 +37,14 @@ ffmpeg -f concat -i out/l.txt -i out/mix.wav -c:v libx264 -crf 22 -maxrate 6M -b
 
 After changing `tl.py`, only the last four steps are needed. Preview single frames with
 `python3 render.py test 0.9 16 51` (writes `clip/test.jpg`).
+
+## HEYTEA brown sugar boba "lab" clip
+
+`heytea/heytea_lab_9x16.mp4` is the finished video (1080x1920, 18 s, Thai captions, original music, no voice).
+
+```sh
+python3 heytea/audio.py
+ffmpeg -y -i heytea/mix_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=9 -ar 44100 heytea/mix.wav
+python3 heytea/render.py                       # full video
+python3 heytea/render.py preview.jpg 0 3.2 10  # contact sheet of single frames
+```
