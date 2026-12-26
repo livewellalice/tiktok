@@ -1,0 +1,22 @@
+# secrets
+.env*
+*.pem
+*.key
+# generated / downloaded, see README
+__pycache__/
+dl/
+fr/
+mt/
+out/
+img/
+voice.npy
+ref/*.json
+aud/tA.mp3
+aud/tB.mp3
+aud/07.mp3
+clip/*
+!clip/s1hd.mp4
+!clip/s2hd.mp4
+cut/sheet.png
+cut/t_*.png
+cut/*.jpg
