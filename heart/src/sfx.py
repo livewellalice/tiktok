@@ -49,6 +49,7 @@ def xf(x,a_,b_):
     x=x.copy(); n=int(a_*SR); m=int(b_*SR); x[:n]*=np.linspace(0,1,n); x[-m:]*=np.linspace(1,0,m); return x
 C='../clip1/c.mp4'
 put(xf(load(C,.05,2.1),.05,.3),0,1.0); put(xf(load(C,.5,2.4),.3,.05),1.75,1.0); put(xf(load(C,1.5,2.4),.3,.05),3.4,1.0)
+put(whoosh(.9,.45),0,.38)
 put(load(C,2.7,4.6),4.3,1.1); put(thud(),4.55,.35); put(load(C,4.7,6.54,1.25),5.85,1.0)
 # clip 2
 put(load('c2.mp4',0.04,1.15),7.35,.7); put(creak(.6),8.4,.16)
