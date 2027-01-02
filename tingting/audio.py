@@ -1,5 +1,7 @@
-"""Synthesised music + SFX for the 44.26 s short. python3 audio.py out.wav"""
-import sys,wave,numpy as np
+"""Music + SFX for the 44.26 s short, with optional Thai dialogue.
+python3 audio.py out.wav [voice.mp3]   without voice.mp3 the characters mumble"""
+import sys,wave,subprocess,numpy as np
+VOICE=sys.argv[2] if len(sys.argv)>2 else None
 SR=44100;D=44.26;N=int(SR*D);rng=np.random.default_rng(4)
 M=np.zeros((N,2));F=np.zeros((N,2))
 def put(b,t,x,g=1,pan=0):
@@ -20,7 +22,8 @@ decay=lambda g:lambda p:np.exp(-g*p)*np.minimum(1,p*60);hump=lambda p:np.sin(np.
 splash=lambda t,g=1:(put(F,t,noise(1.1,400,7000,decay(5)),.55*g),put(F,t,tone(140,50,.3,4),.5*g),[put(F,t+.15+i*.07,tone(500+rng.random()*900,1400,.07,3),.1*g) for i in range(7)])
 knock=lambda t,f=420,g=.7:(put(F,t,tone(f,f*.6,.16,7,'tri'),g),put(F,t,noise(.05,800,5000,decay(6)),.4*g))
 whoosh=lambda t,d=.5,g=.4:put(F,t,noise(d,500,3500,hump),g)
-def babble(t,d,f,n):                       # cartoon mumble instead of a voice
+def babble(t,d,f,n):                       # cartoon mumble, used only without a voice track
+    if VOICE:return
     for i in range(n):
         q=f*(1+.16*rng.uniform(-1,1));x=T(d/n*.8);v=sum(np.sin(2*np.pi*q*k*x)*a for k,a in((1,1),(2,.7),(3,.5),(4,.25),(6,.12)));put(F,t+i*d/n,v*np.sin(np.pi*x/x[-1])**.6,.13)
 def laugh(t,d,g=.1,n=26):
@@ -72,5 +75,32 @@ put(F,43.58,tone(1100,1900,.12,1),.2);put(F,43.62,tone(75,45,.14,4),.6);put(F,43
 # light reverb on music
 for dl,g in((.031,.25),(.053,.2),(.089,.14)):
     k=int(dl*SR);M[k:]+=M[:-k,::-1]*g
-x=M*.55+F*.8;x=np.tanh(x*1.25);x*=.89/abs(x).max();x[-400:]*=np.linspace(1,0,400)[:,None]
+V=np.zeros((N,2));duck=np.ones(N)
+# turn start/end in voice.mp3, time in film, longest allowed, pitch, in-bucket, gain
+TURNS=[(0,1.503,6.8,.85,.86,0,.8),(1.503,4.062,11.2,1.5,1,0,1),(4.062,5.045,16.78,.65,1.18,0,1),(5.045,5.662,21.3,.9,1,0,1.15),
+ (5.662,7.421,32.35,1.85,1,0,1.1),(7.421,8.383,37.08,.8,1,1,1),(8.383,9.317,41.95,1.0,1.18,0,.95),(9.317,10.53,43.2,1.02,1.08,0,.95)]
+def tighten(y,keep=.1):                       # shorten pauses inside a line
+    w=int(.01*SR);e=np.array([np.sqrt(np.mean(y[i:i+w]**2)) for i in range(0,len(y)-w,w)]);q=e<.06*e.max();o=[];run=0
+    for i,z in enumerate(q):
+        run=run+1 if z else 0
+        if run*.01<=keep:o.append(y[i*w:(i+1)*w])
+    return np.concatenate(o)
+def shift(y,af):
+    c=['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-af',af,'-ar',str(SR),'-ac','1','-f','f32le','-']
+    return np.frombuffer(subprocess.run(c,input=y.astype(np.float32).tobytes(),capture_output=True,check=True).stdout,np.float32).copy()
+def dec(a,b):
+    c=['ffmpeg','-v','error','-i',VOICE,'-af',f'atrim={a}:{b},asetpts=N/SR/TB','-ar',str(SR),'-ac','1','-f','f32le','-']
+    return np.frombuffer(subprocess.run(c,capture_output=True,check=True).stdout,np.float32).copy()
+if VOICE:
+    for a,b,t,mx,pitch,tub,g in TURNS:
+        raw=dec(a,b);k=np.flatnonzero(abs(raw)>.03*abs(raw).max())
+        raw=tighten(raw[max(0,k[0]-800):k[-1]+2600]);sp=max(1,len(raw)/SR/mx)   # only ever speed up, to fit the shot
+        af=f'asetrate={int(SR*pitch)},aresample={SR},atempo={sp/pitch:.4f}'
+        if tub:af+=',highpass=f=180,lowpass=f=1700,aecho=0.8:0.75:23|41:0.55|0.35'
+        y=shift(raw,af);y*=.17/np.sqrt(np.mean(y[abs(y)>.05*abs(y).max()]**2))*g
+        f=min(200,len(y)//4);y[:f]*=np.linspace(0,1,f);y[-f:]*=np.linspace(1,0,f);put(V,t,y)
+        duck[int((t-.06)*SR):int((t+len(y)/SR+.1)*SR)]=.45
+        print(f'{t:6.2f}-{t+len(y)/SR:6.2f}  speed x{sp:.2f}')
+    h=int(.05*SR);duck=np.convolve(duck,np.ones(h)/h,'same')
+x=(M*.55+F*.8)*duck[:,None]+V*1.15;x=np.tanh(x*1.25);x*=.89/abs(x).max();x[-400:]*=np.linspace(1,0,400)[:,None]
 w=wave.open(sys.argv[1],'wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((x*32767).astype('<i2').tobytes());w.close()
