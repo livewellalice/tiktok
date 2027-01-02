@@ -1,31 +1,28 @@
-# (start,end,sentence) estimated voice timing; replace with real times once the voice exists
-S=[(0.15,7.9,"When you have open-heart surgery, a surgeon saws your breastbone in half and spreads your ribs apart to reach the heart."),
-(8.1,15.8,"Once the heart is repaired, steel wires are looped around the bone and twisted tight to pull your chest closed."),
-(16.1,21.9,"Blood then clots inside the crack, and new cells build a soft bridge across the gap."),
-(22.1,26.3,"Over the next few months, that bridge hardens into solid bone."),
-(26.7,31.3,"But the steel wires? They usually stay inside your chest for life.")]
+import json
+w=json.load(open('words.json'))
+i=next(k for k,x in enumerate(w) if x[0]=='open'); w[i][0]='open-heart'; w.pop(i+1)
+for x in w:
+    if x[0]=='wires,' and x[1]>20: x[0]='wires?'
+    if x[0]=='they': x[0]='They'
+w[-1][0]='life.'
+END={'surgery,':1.9,'heart.':6.95,'repaired,':8.75,'closed.':13.75,'crack,':16.08,'gap.':19.0,'months,':20.5,'bone.':23.0,'wires?':24.5,'life.':28.3}
+txt=' '.join(x[0] for x in w); print(len(w),txt)
+g=[];c=[]
+for x in w:
+    c.append(x)
+    if x[0][-1] in ',.?' or len(c)==3 or sum(len(y[0])+1 for y in c)>17: g.append(c);c=[]
+k=1
+while k<len(g):
+    if len(g[k])==1 and g[k-1][-1][0][-1] not in ',.?' and sum(len(y[0])+1 for y in g[k-1]+g[k])<=21: g[k-1]+=g.pop(k)
+    else: k+=1
 f=lambda t:f"0:{int(t//60):02d}:{t%60:05.2f}"
-o="""[Script Info]
-PlayResX: 1080
-PlayResY: 1920
-[V4+ Styles]
-Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: C,Kanit ExtraBold,128,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,9,2,2,50,50,400,1
-[Events]
-Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
-"""
-for a,b,s in S:
-    w=s.split(); ch=[]; cur=[]
-    for x in w:
-        cur.append(x)
-        if len(cur)==3 or x[-1] in ',.?': ch.append(cur); cur=[]
-    if cur: ch.append(cur)
-    i=1
-    while i<len(ch):
-        if len(ch[i])==1 and ch[i-1][-1][-1] not in ',.?': ch[i-1]+=ch.pop(i)
-        else: i+=1
-    n=sum(len(' '.join(c))+2 for c in ch); t=a
-    for c in ch:
-        d=(b-a)*(len(' '.join(c))+2)/n
-        o+=f"Dialogue: 0,{f(t)},{f(t+d)},C,,0,0,0,,{{\\fscx88\\fscy88\\t(0,90,\\fscx100\\fscy100)}}{' '.join(c)}\n"; t+=d
-open('caps.ass','w').write(o)
+h=open('caps.ass').read().split('[Events]')[0]
+o=h+"[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
+flat=[x for q in g for x in q]
+for q in g:
+    for j,x in enumerate(q):
+        n=flat.index(x)+1; e=END.get(x[0]) or flat[n][1]
+        t=' '.join(('{\\c&H2BD9FF&}'+y[0]+'{\\c&HFFFFFF&}') if y is x else y[0] for y in q)
+        pop='{\\fscx88\\fscy88\\t(0,80,\\fscx100\\fscy100)}' if j==0 else ''
+        o+=f"Dialogue: 0,{f(max(0,x[1]-.04))},{f(e-.04 if x[0] not in END else e)},C,,0,0,0,,{pop}{t}\n"
+open('caps2.ass','w').write(o); print([' '.join(y[0] for y in q) for q in g])

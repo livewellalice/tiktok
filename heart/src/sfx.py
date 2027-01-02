@@ -1,7 +1,7 @@
 """Synthesised effects + clip sound, placed on the picture. Writes sfx.wav (48k stereo)."""
 import numpy as np, subprocess
 from scipy.signal import butter, sosfilt
-SR=48000; T=31.5; rng=np.random.default_rng(7)
+SR=48000; T=28.5; rng=np.random.default_rng(7)
 mix=np.zeros(int(SR*(T+1)))
 def bp(x,lo,hi): return sosfilt(butter(3,[lo,hi],'band',fs=SR,output='sos'),x)
 def lp(x,f): return sosfilt(butter(3,f,fs=SR,output='sos'),x)
@@ -44,22 +44,25 @@ def crackle(d,rate=42):
     return norm(x)
 def shimmer(f0,d=1.1):
     k=t(d); return norm(sum(np.sin(2*np.pi*f0*m*k)*np.exp(-k*(3+m))/m for m in (1,2,3.01))*np.minimum(k/.015,1))
-# clip 1's own sound
-put(load('../clip1/c.mp4',0,6.54,.8175),0,1.0)
-# clip 2: heartbeat, retractor, six wires, click
-put(load('c2.mp4',0.04,1.15),8.05,.75)
-put(creak(.6),9.3,.16)
-for i,a in enumerate([10.55,10.95,11.3,11.65,12.0,12.35]): put(zip_(.34),a,.20+.015*i)
-put(creak(1.0),12.3,.22); put(click(),13.28,.75); put(thud(),13.28,.4)
-# clip 3: push in, clot, fibres
-put(load('c3.mp4',0,4,.6667),16.0,1.3); put(whoosh(1.9,.8),16.1,.20)
-for a in (18.4,18.9,19.45,20.0,20.6): put(squish(.5),a,.16)
-# clip 4: hardening
-put(crackle(3.3),22.5,.30); put(thud(),25.75,.55)
-# clip 5b: reveal, heartbeat, wires lighting top to bottom
-put(whoosh(.9,.62),26.15,.42)
-put(load('c5b.mp4',0,4,.8333),26.7,.55)
-for i,f in enumerate([523,587,659,784,880,1047]): put(shimmer(f),28.55+i*.27,.085)
+# clip 1: saw loop over the cut, then its own retractor + heartbeats
+def xf(x,a_,b_):
+    x=x.copy(); n=int(a_*SR); m=int(b_*SR); x[:n]*=np.linspace(0,1,n); x[-m:]*=np.linspace(1,0,m); return x
+C='../clip1/c.mp4'
+put(xf(load(C,.05,2.1),.05,.3),0,1.0); put(xf(load(C,.5,2.4),.3,.05),1.75,1.0); put(xf(load(C,1.5,2.4),.3,.05),3.4,1.0)
+put(load(C,2.7,4.6),4.3,1.1); put(thud(),4.55,.35); put(load(C,4.7,6.54,1.25),5.85,1.0)
+# clip 2
+put(load('c2.mp4',0.04,1.15),7.35,.7); put(creak(.6),8.4,.16)
+for i,a in enumerate([9.35,9.72,10.08,10.44,10.8,11.16]): put(zip_(.34),a,.24+.015*i)
+put(creak(.9),11.1,.24); put(click(),12.05,.8); put(thud(),12.05,.45)
+# clip 3
+put(whoosh(1.7,.8),13.95,.34); put(load('c3.mp4',0,4,.8),13.9,1.1)
+for a in (15.8,16.4,17.1,17.7,18.3): put(squish(.5),a,.18)
+# clip 4
+put(crackle(2.6),20.6,.34); put(thud(),22.75,.6)
+# clip 5b
+put(whoosh(.9,.62),22.75,.5)
+put(load('c5b.mp4',0,4,.78),23.35,.55)
+for i,f in enumerate([523,587,659,784,880,1047]): put(shimmer(f),25.45+i*.31,.10)
 mix=np.tanh(mix*1.05)*.9
 mix[int(SR*(T-.35)):int(SR*T)]*=np.linspace(1,0,int(SR*T)-int(SR*(T-.35)))
 out=np.stack([mix[:int(SR*T)]]*2,1).astype(np.float32)
